@@ -18,6 +18,8 @@ public interface BetRepository {
 
 	boolean transitionStatus(UUID id, BetStatus from, BetStatus to);
 
+	void updateSelectionStatus(UUID betId, BetStatus status);
+
 	int updateFields(Bet updated, BetStatus expectedStatus);
 
 	PagedResult<Bet> findFiltered(BetFilter filter, int page, int size);

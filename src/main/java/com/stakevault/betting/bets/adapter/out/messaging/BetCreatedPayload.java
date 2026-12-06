@@ -2,10 +2,12 @@ package com.stakevault.betting.bets.adapter.out.messaging;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.UUID;
 
 import com.stakevault.betting.bets.domain.model.Bet;
 import com.stakevault.betting.bets.domain.model.BetDimensionNames;
+import com.stakevault.betting.bets.domain.model.BetSelection;
 import com.stakevault.betting.bets.domain.model.BetStatus;
 import com.stakevault.betting.bets.domain.model.BetType;
 
@@ -16,11 +18,13 @@ public record BetCreatedPayload(UUID betId, UUID bettingHouseId, String bettingH
 		Instant betDate) {
 
 	static BetCreatedPayload from(Bet bet, BetDimensionNames dimensionNames) {
+		BetSelection selection = bet.firstSelection();
 		return new BetCreatedPayload(bet.id(), bet.bettingHouseId(), dimensionNames.bettingHouseName(),
-				bet.sportId(), dimensionNames.sportName(), bet.leagueId(), dimensionNames.leagueName(),
-				bet.marketId(), dimensionNames.marketName(), bet.tipsterId(), dimensionNames.tipsterName(),
-				bet.ticketNumber(), bet.team1Id(), dimensionNames.team1Name(), bet.team2Id(),
-				dimensionNames.team2Name(), bet.description(), bet.betType(), bet.playType(), bet.stake(), bet.odd(),
-				BetStatus.PENDING, bet.betDate());
+				selection.sportId(), dimensionNames.sportName(), selection.leagueId(), dimensionNames.leagueName(),
+				selection.marketId(), dimensionNames.marketName(), bet.tipsterId(), dimensionNames.tipsterName(),
+				bet.ticketNumber(), selection.team1Id(), dimensionNames.team1Name(), selection.team2Id(),
+				dimensionNames.team2Name(), bet.description(), bet.betType(),
+				bet.playType().name().toLowerCase(Locale.ROOT), bet.stake(), bet.odd(), BetStatus.PENDING,
+				bet.betDate());
 	}
 }

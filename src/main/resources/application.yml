@@ -18,6 +18,10 @@ spring:
     template:
       mandatory: true
 
+bets:
+  multiple-selections:
+    enabled: ${BETS_MULTIPLE_SELECTIONS_ENABLED:false}
+
 outbox:
   relay:
     enabled: true

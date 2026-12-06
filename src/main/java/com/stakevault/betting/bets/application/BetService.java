@@ -2,9 +2,12 @@ package com.stakevault.betting.bets.application;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -15,14 +18,19 @@ import com.stakevault.betting.bets.domain.model.BetDimensionNames;
 import com.stakevault.betting.bets.domain.model.BetFilter;
 import com.stakevault.betting.bets.domain.model.BetNotFoundException;
 import com.stakevault.betting.bets.domain.model.BetResult;
+import com.stakevault.betting.bets.domain.model.BetSelection;
 import com.stakevault.betting.bets.domain.model.BetStatus;
 import com.stakevault.betting.bets.domain.model.BettingHouseNotFoundException;
 import com.stakevault.betting.bets.domain.model.PagedResult;
+import com.stakevault.betting.bets.domain.model.PlayType;
+import com.stakevault.betting.bets.domain.model.SelectionsRequiredException;
 import com.stakevault.betting.bets.domain.model.InvalidOddException;
 import com.stakevault.betting.bets.domain.model.InvalidStakeException;
 import com.stakevault.betting.bets.domain.model.InvalidStatusTransitionException;
 import com.stakevault.betting.bets.domain.model.LeagueNotFoundException;
+import com.stakevault.betting.bets.domain.model.Market;
 import com.stakevault.betting.bets.domain.model.MarketNotFoundException;
+import com.stakevault.betting.bets.domain.model.MultipleSelectionsDisabledException;
 import com.stakevault.betting.bets.domain.model.SportNotFoundException;
 import com.stakevault.betting.bets.domain.model.TeamNotFoundException;
 import com.stakevault.betting.bets.domain.model.TipsterNotFoundException;
@@ -31,6 +39,7 @@ import com.stakevault.betting.bets.domain.port.in.BetCreationResult;
 import com.stakevault.betting.bets.domain.port.in.BetDetails;
 import com.stakevault.betting.bets.domain.port.in.BetUseCase;
 import com.stakevault.betting.bets.domain.port.in.CreateBetCommand;
+import com.stakevault.betting.bets.domain.port.in.SelectionDetails;
 import com.stakevault.betting.bets.domain.port.in.UpdateBetCommand;
 import com.stakevault.betting.bets.domain.port.out.BetEventPublisher;
 import com.stakevault.betting.bets.domain.port.out.BetRepository;
@@ -55,12 +64,14 @@ public class BetService implements BetUseCase {
 	private final TeamRepository teamRepository;
 	private final BetEventPublisher betEventPublisher;
 	private final TransactionTemplate transactionTemplate;
+	private final boolean multipleSelectionsEnabled;
 
 	public BetService(BetRepository betRepository, BetResultRepository betResultRepository,
 			BettingHouseRepository bettingHouseRepository, SportRepository sportRepository,
 			LeagueRepository leagueRepository, MarketRepository marketRepository, TipsterRepository tipsterRepository,
 			TeamRepository teamRepository, BetEventPublisher betEventPublisher,
-			TransactionTemplate transactionTemplate) {
+			TransactionTemplate transactionTemplate,
+			@Value("${bets.multiple-selections.enabled:false}") boolean multipleSelectionsEnabled) {
 		this.betRepository = betRepository;
 		this.betResultRepository = betResultRepository;
 		this.bettingHouseRepository = bettingHouseRepository;
@@ -71,6 +82,7 @@ public class BetService implements BetUseCase {
 		this.teamRepository = teamRepository;
 		this.betEventPublisher = betEventPublisher;
 		this.transactionTemplate = transactionTemplate;
+		this.multipleSelectionsEnabled = multipleSelectionsEnabled;
 	}
 
 	@Override
@@ -83,14 +95,13 @@ public class BetService implements BetUseCase {
 		}
 
 		BetDetails d = command.details();
-		validateReferences(d.bettingHouseId(), d.sportId(), d.leagueId(), d.marketId(), d.tipsterId(), d.team1Id(),
-				d.team2Id());
+		validateTicketReferences(d.bettingHouseId(), d.tipsterId());
 		validateBusinessRules(d.stake(), d.odd());
+		List<BetSelection> selections = buildSelections(d.selections(), BetStatus.PENDING, 1);
 
-		Bet bet = new Bet(UUID.randomUUID(), d.bettingHouseId(), d.sportId(), d.leagueId(), d.marketId(),
-				d.tipsterId(), command.callerId(), d.ticketNumber(), d.team1Id(), d.team2Id(), d.description(),
-				d.betType(), d.playType(), d.stake(), d.odd(), BetStatus.PENDING,
-				d.betDate() == null ? Instant.now() : d.betDate(), command.idempotencyKey());
+		Bet bet = new Bet(UUID.randomUUID(), d.bettingHouseId(), d.tipsterId(), command.callerId(), d.ticketNumber(),
+				d.description(), d.betType(), d.stake(), d.odd(), BetStatus.PENDING,
+				d.betDate() == null ? Instant.now() : d.betDate(), command.idempotencyKey(), selections);
 
 		try {
 			return Objects.requireNonNull(transactionTemplate.execute(status -> {
@@ -98,7 +109,10 @@ public class BetService implements BetUseCase {
 				betEventPublisher.publishCreated(saved, resolveDimensionNames(saved));
 				return new BetCreationResult(saved, true);
 			}));
-		} catch (DataIntegrityViolationException _) {
+		} catch (DataIntegrityViolationException e) {
+			if (command.idempotencyKey() == null) {
+				throw e;
+			}
 			return betRepository.findByIdempotencyKey(command.idempotencyKey())
 					.map(found -> new BetCreationResult(found, false))
 					.orElseThrow();
@@ -119,6 +133,10 @@ public class BetService implements BetUseCase {
 		}
 
 		Bet settled = findById(id);
+		if (settled.playType() == PlayType.SINGLE) {
+			betRepository.updateSelectionStatus(id, newStatus);
+			settled = settled.withSelections(List.of(settled.firstSelection().withStatus(newStatus)));
+		}
 		BigDecimal profit = computeProfit(settled, newStatus);
 		BetResult result = betResultRepository.save(new BetResult(UUID.randomUUID(), id, settledByUserId, profit,
 				Instant.now()));
@@ -132,9 +150,12 @@ public class BetService implements BetUseCase {
 		Bet current = findById(id);
 
 		BetDetails d = command.details();
-		validateReferences(d.bettingHouseId(), d.sportId(), d.leagueId(), d.marketId(), d.tipsterId(), d.team1Id(),
-				d.team2Id());
+		validateTicketReferences(d.bettingHouseId(), d.tipsterId());
 		validateBusinessRules(d.stake(), d.odd());
+		List<SelectionDetails> details = d.flatFormat() ? keepSelectionDetails(current, d.selections().getFirst())
+				: d.selections();
+		BetStatus selectionStatus = details.size() == 1 ? command.status() : BetStatus.PENDING;
+		List<BetSelection> selections = buildSelections(details, selectionStatus, current.selections().size());
 
 		boolean wasPending = current.status() == BetStatus.PENDING;
 		boolean staysPending = command.status() == BetStatus.PENDING;
@@ -142,9 +163,9 @@ public class BetService implements BetUseCase {
 			throw new InvalidStatusTransitionException(current.status(), command.status());
 		}
 
-		Bet updated = new Bet(id, d.bettingHouseId(), d.sportId(), d.leagueId(), d.marketId(), d.tipsterId(),
-				current.createdByUserId(), d.ticketNumber(), d.team1Id(), d.team2Id(), d.description(), d.betType(),
-				d.playType(), d.stake(), d.odd(), command.status(), d.betDate(), current.idempotencyKey());
+		Bet updated = new Bet(id, d.bettingHouseId(), d.tipsterId(), current.createdByUserId(), d.ticketNumber(),
+				d.description(), d.betType(), d.stake(), d.odd(), command.status(), d.betDate(),
+				current.idempotencyKey(), selections);
 
 		if (betRepository.updateFields(updated, current.status()) == 0) {
 			throw new BetConcurrentlyModifiedException(id);
@@ -179,47 +200,74 @@ public class BetService implements BetUseCase {
 	}
 
 	private BetDimensionNames resolveDimensionNames(Bet bet) {
+		BetSelection selection = bet.firstSelection();
 		String bettingHouseName = bettingHouseRepository.findById(bet.bettingHouseId())
 				.orElseThrow(() -> new BettingHouseNotFoundException(bet.bettingHouseId())).name();
-		String sportName = sportRepository.findById(bet.sportId())
-				.orElseThrow(() -> new SportNotFoundException(bet.sportId())).name();
-		String leagueName = leagueRepository.findById(bet.leagueId())
-				.orElseThrow(() -> new LeagueNotFoundException(bet.leagueId())).name();
-		String marketName = marketRepository.findById(bet.marketId())
-				.orElseThrow(() -> new MarketNotFoundException(bet.marketId())).name();
+		String sportName = sportRepository.findById(selection.sportId())
+				.orElseThrow(() -> new SportNotFoundException(selection.sportId())).name();
+		String leagueName = leagueRepository.findById(selection.leagueId())
+				.orElseThrow(() -> new LeagueNotFoundException(selection.leagueId())).name();
+		String marketName = marketRepository.findById(selection.marketId())
+				.orElseThrow(() -> new MarketNotFoundException(selection.marketId())).name();
 		String tipsterName = bet.tipsterId() == null ? null : tipsterRepository.findById(bet.tipsterId())
 				.orElseThrow(() -> new TipsterNotFoundException(bet.tipsterId())).name();
-		String team1Name = bet.team1Id() == null ? null : teamRepository.findById(bet.team1Id())
-				.orElseThrow(() -> new TeamNotFoundException(bet.team1Id())).name();
-		String team2Name = bet.team2Id() == null ? null : teamRepository.findById(bet.team2Id())
-				.orElseThrow(() -> new TeamNotFoundException(bet.team2Id())).name();
+		String team1Name = selection.team1Id() == null ? null : teamRepository.findById(selection.team1Id())
+				.orElseThrow(() -> new TeamNotFoundException(selection.team1Id())).name();
+		String team2Name = selection.team2Id() == null ? null : teamRepository.findById(selection.team2Id())
+				.orElseThrow(() -> new TeamNotFoundException(selection.team2Id())).name();
 		return new BetDimensionNames(bettingHouseName, sportName, leagueName, marketName, tipsterName, team1Name,
 				team2Name);
 	}
 
-	private void validateReferences(UUID bettingHouseId, UUID sportId, UUID leagueId, UUID marketId, UUID tipsterId,
-			UUID team1Id, UUID team2Id) {
+	private void validateTicketReferences(UUID bettingHouseId, UUID tipsterId) {
 		if (!bettingHouseRepository.existsById(bettingHouseId)) {
 			throw new BettingHouseNotFoundException(bettingHouseId);
-		}
-		if (!sportRepository.existsById(sportId)) {
-			throw new SportNotFoundException(sportId);
-		}
-		if (!leagueRepository.existsById(leagueId)) {
-			throw new LeagueNotFoundException(leagueId);
-		}
-		if (!marketRepository.existsById(marketId)) {
-			throw new MarketNotFoundException(marketId);
 		}
 		if (tipsterId != null && !tipsterRepository.existsById(tipsterId)) {
 			throw new TipsterNotFoundException(tipsterId);
 		}
-		if (team1Id != null && !teamRepository.existsById(team1Id)) {
-			throw new TeamNotFoundException(team1Id);
+	}
+
+	private static List<SelectionDetails> keepSelectionDetails(Bet current, SelectionDetails flat) {
+		if (current.playType() == PlayType.MULTIPLE) {
+			throw new SelectionsRequiredException(current.id());
 		}
-		if (team2Id != null && !teamRepository.existsById(team2Id)) {
-			throw new TeamNotFoundException(team2Id);
+		BetSelection existing = current.firstSelection();
+		if (!existing.marketId().equals(flat.marketId())) {
+			return List.of(flat);
 		}
+		return List.of(new SelectionDetails(flat.sportId(), flat.leagueId(), flat.marketId(), flat.team1Id(),
+				flat.team2Id(), existing.pick(), existing.pickText(), existing.line(), existing.odd()));
+	}
+
+	private List<BetSelection> buildSelections(List<SelectionDetails> details, BetStatus status,
+			int allowedWithoutMultiples) {
+		if (details.size() > Math.max(1, allowedWithoutMultiples) && !multipleSelectionsEnabled) {
+			throw new MultipleSelectionsDisabledException(details.size());
+		}
+		List<BetSelection> selections = new ArrayList<>(details.size());
+		for (SelectionDetails detail : details) {
+			if (!sportRepository.existsById(detail.sportId())) {
+				throw new SportNotFoundException(detail.sportId());
+			}
+			if (!leagueRepository.existsById(detail.leagueId())) {
+				throw new LeagueNotFoundException(detail.leagueId());
+			}
+			Market market = marketRepository.findById(detail.marketId())
+					.orElseThrow(() -> new MarketNotFoundException(detail.marketId()));
+			if (detail.team1Id() != null && !teamRepository.existsById(detail.team1Id())) {
+				throw new TeamNotFoundException(detail.team1Id());
+			}
+			if (detail.team2Id() != null && !teamRepository.existsById(detail.team2Id())) {
+				throw new TeamNotFoundException(detail.team2Id());
+			}
+			BetSelection selection = new BetSelection(UUID.randomUUID(), selections.size() + 1, detail.sportId(),
+					detail.leagueId(), detail.marketId(), detail.team1Id(), detail.team2Id(), detail.pick(),
+					detail.pickText(), detail.line(), detail.odd(), status);
+			selection.checkAgainst(market.kind());
+			selections.add(selection);
+		}
+		return selections;
 	}
 
 	private void validateBusinessRules(BigDecimal stake, BigDecimal odd) {

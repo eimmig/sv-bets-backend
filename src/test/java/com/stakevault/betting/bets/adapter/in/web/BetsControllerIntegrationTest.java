@@ -296,6 +296,20 @@ class BetsControllerIntegrationTest extends TenantSchemaIntegrationSupport {
 	}
 
 	@Test
+	void shouldReturn422ForMoreThanOneSelectionWhileMultiplesAreDisabled() throws Exception {
+		References refs = newReferences();
+		String leg = "{\"sportId\":\"" + refs.sportId() + "\",\"leagueId\":\"" + refs.leagueId() + "\",\"marketId\":\""
+				+ refs.marketId() + "\"}";
+		String body = "{\"bettingHouseId\":\"" + refs.bettingHouseId() + "\",\"stake\":100,\"odd\":3.0,"
+				+ "\"betDate\":\"2026-09-05T12:00:00Z\",\"selections\":[" + leg + "," + leg + "]}";
+
+		HttpResponse<String> response = post(body, UUID.randomUUID().toString(), null);
+
+		assertThat(response.statusCode()).isEqualTo(422);
+		assertThat(response.body()).contains("\"type\":\"https://docs/errors/multiple-selections-disabled\"");
+	}
+
+	@Test
 	void shouldReplayIdempotencyKeyInsteadOfDuplicating() throws Exception {
 		References refs = newReferences();
 		String idempotencyKey = "idem-" + UUID.randomUUID();

@@ -1952,7 +1952,7 @@
         {
           "id": "feat-031.1",
           "name": "Tipo do mercado no catalogo",
-          "status": "in-progress",
+          "status": "done",
           "detail": "O tipo do mercado decide quais escolhas valem e se a linha e exigida; vem primeiro porque a selecao valida contra ele.",
           "checklist": [
             "Teste vermelho antes.",
@@ -1968,7 +1968,7 @@
         {
           "id": "feat-031.2",
           "name": "Aposta com selecoes e API compativel",
-          "status": "not-started",
+          "status": "in-progress",
           "detail": "Move esporte, liga, times e mercado para a selecao, sem quebrar o web e o bot que usam o formato antigo.",
           "checklist": [
             "Testes vermelhos antes: simples pelo formato antigo, multipla de esportes diferentes, os dois formatos juntos 400, escolha incompativel com o tipo, linha ausente em TOTAL/HANDICAP.",
@@ -1990,6 +1990,8 @@
           "detail": "Mantem o stats atual funcionando e deixa o contrato v2 pronto para o 093.",
           "checklist": [
             "Teste vermelho antes: evento publicado valida contra o esquema da versao configurada.",
+            "Achado do /code-review da 031.2: com a flag ligada e sem v2, BetCreated/BetSettled levam as dimensoes da primeira perna para o bilhete inteiro; a flag nao pode ligar antes da v2 (bloquear ou publicar v2).",
+            "playType no payload v1 passou a ser single/multiple (antes texto livre do cliente; a coluna bet.play_type saiu na 031.2, dado de teste): registrar no esquema e nas notas.",
             "Desligada: BetCreated/BetSettled v1 a partir da selecao unica (sem campos novos).",
             "Ligada: v2 com selections (escolha, linha, odd e status de cada perna) e schemaVersion 2.",
             "docs/contracts/bet-created.v2.schema.json e bet-settled.v2.schema.json; notas do bets e do stats no vault no mesmo commit.",

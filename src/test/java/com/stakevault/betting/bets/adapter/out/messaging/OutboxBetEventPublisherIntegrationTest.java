@@ -31,6 +31,7 @@ import com.stakevault.betting.bets.domain.model.Market;
 import com.stakevault.betting.bets.domain.model.Sport;
 import com.stakevault.betting.bets.domain.model.Team;
 import com.stakevault.betting.bets.domain.port.in.BetDetails;
+import com.stakevault.betting.bets.domain.port.in.SelectionDetails;
 import com.stakevault.betting.bets.domain.port.in.BetUseCase;
 import com.stakevault.betting.bets.domain.port.in.CreateBetCommand;
 import com.stakevault.betting.bets.domain.port.in.ProvisionTenantSchemaUseCase;
@@ -86,8 +87,8 @@ class OutboxBetEventPublisherIntegrationTest extends TenantSchemaIntegrationSupp
 		UUID leagueId = leagueRepository.save(new League(UUID.randomUUID(), leagueName)).id();
 		UUID marketId = marketRepository.save(new Market(UUID.randomUUID(), marketName)).id();
 		CreateBetCommand command = new CreateBetCommand(callerId,
-				new BetDetails(bettingHouseId, sportId, leagueId, marketId, null, null, null, null, null, betType,
-						null, BigDecimal.valueOf(100), BigDecimal.valueOf(1.5), Instant.parse("2026-09-06T12:00:00Z")),
+				new BetDetails(bettingHouseId, null, null, null, betType, BigDecimal.valueOf(100), BigDecimal.valueOf(1.5), Instant.parse("2026-09-06T12:00:00Z"),
+						List.of(new SelectionDetails(sportId, leagueId, marketId, null, null, null, null, null, null))),
 				idempotencyKey);
 		return new BetFixture(command, bettingHouseName, sportName, leagueName, marketName);
 	}
@@ -107,8 +108,8 @@ class OutboxBetEventPublisherIntegrationTest extends TenantSchemaIntegrationSupp
 		UUID team1Id = teamRepository.save(new Team(UUID.randomUUID(), team1Name, sportId)).id();
 		UUID team2Id = teamRepository.save(new Team(UUID.randomUUID(), team2Name, sportId)).id();
 		CreateBetCommand command = new CreateBetCommand(callerId,
-				new BetDetails(bettingHouseId, sportId, leagueId, marketId, null, null, team1Id, team2Id, null, null,
-						null, BigDecimal.valueOf(100), BigDecimal.valueOf(1.5), Instant.parse("2026-09-06T12:00:00Z")),
+				new BetDetails(bettingHouseId, null, null, null, null, BigDecimal.valueOf(100), BigDecimal.valueOf(1.5), Instant.parse("2026-09-06T12:00:00Z"),
+						List.of(new SelectionDetails(sportId, leagueId, marketId, team1Id, team2Id, null, null, null, null))),
 				null);
 		return new TeamsFixture(command, team1Name, team2Name);
 	}
@@ -181,9 +182,9 @@ class OutboxBetEventPublisherIntegrationTest extends TenantSchemaIntegrationSupp
 			assertThat(bodies).hasSize(1);
 			JsonNode event = validateAgainstSchema(bodies.get(0), "/contracts/bet-created.schema.json");
 			JsonNode payload = event.get("payload");
-			assertThat(payload.get("team1Id").asText()).isEqualTo(result.bet().team1Id().toString());
+			assertThat(payload.get("team1Id").asText()).isEqualTo(result.bet().firstSelection().team1Id().toString());
 			assertThat(payload.get("team1").asText()).isEqualTo(fixture.team1Name());
-			assertThat(payload.get("team2Id").asText()).isEqualTo(result.bet().team2Id().toString());
+			assertThat(payload.get("team2Id").asText()).isEqualTo(result.bet().firstSelection().team2Id().toString());
 			assertThat(payload.get("team2").asText()).isEqualTo(fixture.team2Name());
 		}
 	}
