@@ -29,6 +29,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.stakevault.betting.bets.domain.model.Bet;
 import com.stakevault.betting.bets.domain.model.BetSelection;
 import com.stakevault.betting.bets.domain.model.BetDimensionNames;
+import com.stakevault.betting.bets.domain.model.SelectionNames;
+import com.stakevault.betting.bets.domain.model.MarketKind;
 import com.stakevault.betting.bets.domain.model.BetResult;
 import com.stakevault.betting.bets.domain.model.BetStatus;
 import com.stakevault.betting.bets.domain.model.BettingHouse;
@@ -215,7 +217,8 @@ class BetServiceTest {
 
 		assertThat(result.created()).isTrue();
 		verify(betEventPublisher).publishCreated(result.bet(),
-				new BetDimensionNames("House", "Sport", "League", "Market", null, null, null));
+				new BetDimensionNames("House", null,
+						List.of(new SelectionNames("Sport", "League", "Market", MarketKind.OTHER, null, null))));
 	}
 
 	@Test
@@ -301,7 +304,8 @@ class BetServiceTest {
 		Bet expected = bet.withSelections(List.of(bet.firstSelection().withStatus(BetStatus.WON)));
 		verify(betRepository).updateSelectionStatus(bet.id(), BetStatus.WON);
 		verify(betEventPublisher).publishSettled(eq(expected), captor.capture(),
-				eq(new BetDimensionNames("House", "Sport", "League", "Market", null, null, null)));
+				eq(new BetDimensionNames("House", null,
+						List.of(new SelectionNames("Sport", "League", "Market", MarketKind.OTHER, null, null)))));
 		assertThat(captor.getValue().settledByUserId()).isEqualTo(settledByUserId);
 	}
 

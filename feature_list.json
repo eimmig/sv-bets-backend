@@ -1968,7 +1968,7 @@
         {
           "id": "feat-031.2",
           "name": "Aposta com selecoes e API compativel",
-          "status": "in-progress",
+          "status": "done",
           "detail": "Move esporte, liga, times e mercado para a selecao, sem quebrar o web e o bot que usam o formato antigo.",
           "checklist": [
             "Testes vermelhos antes: simples pelo formato antigo, multipla de esportes diferentes, os dois formatos juntos 400, escolha incompativel com o tipo, linha ausente em TOTAL/HANDICAP.",
@@ -1986,7 +1986,7 @@
         {
           "id": "feat-031.3",
           "name": "Eventos v1 derivados e esquemas v2",
-          "status": "not-started",
+          "status": "in-progress",
           "detail": "Mantem o stats atual funcionando e deixa o contrato v2 pronto para o 093.",
           "checklist": [
             "Teste vermelho antes: evento publicado valida contra o esquema da versao configurada.",

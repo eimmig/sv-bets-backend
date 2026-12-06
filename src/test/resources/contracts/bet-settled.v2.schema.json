@@ -1,0 +1,289 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://docs/contracts/bet-settled.v2.schema.json",
+  "title": "BetSettled v2",
+  "description": "Evento publicado pelo bets-service na liquidacao de uma aposta (e na correcao de uma aposta ja liquidada). v2 (feat-031): bilhete com selecoes, como o BetCreated v2, e betDate no payload, para o stats-service acompanhar a correcao da data da aposta (stats feat-046). Publicado so com bets.multiple-selections.enabled ligada. Ver bet-settled.schema.json (v1). Aposta multipla sai sempre em v2, mesmo com a configuracao desligada.",
+  "type": "object",
+  "required": [
+    "eventId",
+    "eventType",
+    "schemaVersion",
+    "occurredAt",
+    "tenantId",
+    "userId",
+    "payload"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Identificador unico do evento (nao da aposta) - usado para idempotencia no consumidor (PROCESSED_EVENT, ver docs/services/stats-service.md)."
+    },
+    "eventType": {
+      "type": "string",
+      "const": "BetSettled"
+    },
+    "schemaVersion": {
+      "type": "integer",
+      "const": 2,
+      "description": "v2: bilhete com selecoes (feat-031). O v1 continua valido para quem ainda o publica ou consome."
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "correlationId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Propagado do header X-Correlation-Id da requisicao original (ver docs/observabilidade-e-configuracao.md)."
+    },
+    "tenantId": {
+      "type": "string",
+      "description": "Slug do tenant (X-Tenant-Id injetado pelo api-gateway) - NAO e o userId de quem fez a chamada. Ver docs/DECISIONS-LOG.md 2026-08-02 'Modelo de tenant multiusuario': ate 2026-08-01 tenantId era igual a X-User-Id (tenant = usuario individual); desde a introducao do modelo de tenant multiusuario (organizacao com varios usuarios), os dois deixaram de ser o mesmo valor."
+    },
+    "userId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "uuid do usuario que fez a chamada (X-User-Id injetado pelo api-gateway) - trilha de auditoria de quem liquidou a aposta dentro do tenant (pode ser diferente do usuario que criou). Corresponde a BET_RESULT.settledByUserId em bets-service. Ver docs/DECISIONS-LOG.md 2026-08-02."
+    },
+    "payload": {
+      "type": "object",
+      "required": [
+        "betId",
+        "bettingHouseId",
+        "bettingHouseName",
+        "playType",
+        "stake",
+        "odd",
+        "status",
+        "profit",
+        "betDate",
+        "settledAt",
+        "selections"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "betId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "bettingHouseId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "bettingHouseName": {
+          "type": "string"
+        },
+        "tipsterId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "tipsterName": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "betType": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "pre",
+            "live",
+            null
+          ],
+          "description": "PRE/LIVE fica no bilhete (decisao do usuario de 2026-12-05)."
+        },
+        "playType": {
+          "type": "string",
+          "enum": [
+            "single",
+            "multiple"
+          ],
+          "description": "Calculado pelo numero de selecoes."
+        },
+        "stake": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "RN07: nunca negativo ou zero."
+        },
+        "odd": {
+          "type": "number",
+          "exclusiveMinimum": 1.0,
+          "description": "RN07: odd do bilhete, estritamente maior que 1.00."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "won",
+            "lost",
+            "void"
+          ],
+          "description": "RN06: nunca pending aqui."
+        },
+        "profit": {
+          "type": "number",
+          "description": "RN02 (vitoria: stake*odd-stake), RN03 (derrota: -stake) ou 0 (devolvida/void)."
+        },
+        "betDate": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "settledAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "selections": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/selection"
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "selection": {
+      "type": "object",
+      "description": "Uma perna do bilhete. Aposta simples tem uma selecao; multipla, duas ou mais. Nomes denormalizados como no v1, para o stats-service popular as dimensoes sem chamada sincrona.",
+      "required": [
+        "selectionId",
+        "position",
+        "sportId",
+        "sportName",
+        "leagueId",
+        "leagueName",
+        "marketId",
+        "marketName",
+        "marketKind",
+        "status"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "selectionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "position": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sportId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sportName": {
+          "type": "string"
+        },
+        "leagueId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "leagueName": {
+          "type": "string"
+        },
+        "marketId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "marketName": {
+          "type": "string"
+        },
+        "marketKind": {
+          "type": "string",
+          "enum": [
+            "total",
+            "handicap",
+            "result",
+            "yes_no",
+            "other"
+          ],
+          "description": "Tipo do mercado no catalogo (feat-031.1): decide quais escolhas valem e se a linha e exigida."
+        },
+        "team1Id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "team1Name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "team2Id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "team2Name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pick": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "over",
+            "under",
+            "home",
+            "draw",
+            "away",
+            "yes",
+            "no",
+            "other",
+            null
+          ],
+          "description": "Escolha da perna. Nula em selecoes vindas do formato antigo da API, sem escolha informada."
+        },
+        "pickText": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Texto da escolha quando pick e 'other'."
+        },
+        "line": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Linha do mercado (ex.: 2.5 em mais/menos gols, -1.25 em handicap asiatico). Obrigatoria em total e handicap quando ha escolha."
+        },
+        "odd": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 1.0,
+          "description": "Odd da perna, opcional (decisao do usuario de 2026-12-05). A odd do bilhete e a do payload."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "won",
+            "lost",
+            "void"
+          ],
+          "description": "Status da perna. Na aposta simples acompanha o do bilhete; na multipla fica pending ate existir a liquidacao por perna (bets feat-032) - o resultado do bilhete e o status do payload."
+        }
+      }
+    }
+  }
+}

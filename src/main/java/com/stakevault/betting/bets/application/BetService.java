@@ -23,6 +23,7 @@ import com.stakevault.betting.bets.domain.model.BetStatus;
 import com.stakevault.betting.bets.domain.model.BettingHouseNotFoundException;
 import com.stakevault.betting.bets.domain.model.PagedResult;
 import com.stakevault.betting.bets.domain.model.PlayType;
+import com.stakevault.betting.bets.domain.model.SelectionNames;
 import com.stakevault.betting.bets.domain.model.SelectionsRequiredException;
 import com.stakevault.betting.bets.domain.model.InvalidOddException;
 import com.stakevault.betting.bets.domain.model.InvalidStakeException;
@@ -200,23 +201,26 @@ public class BetService implements BetUseCase {
 	}
 
 	private BetDimensionNames resolveDimensionNames(Bet bet) {
-		BetSelection selection = bet.firstSelection();
 		String bettingHouseName = bettingHouseRepository.findById(bet.bettingHouseId())
 				.orElseThrow(() -> new BettingHouseNotFoundException(bet.bettingHouseId())).name();
+		String tipsterName = bet.tipsterId() == null ? null : tipsterRepository.findById(bet.tipsterId())
+				.orElseThrow(() -> new TipsterNotFoundException(bet.tipsterId())).name();
+		return new BetDimensionNames(bettingHouseName, tipsterName,
+				bet.selections().stream().map(this::resolveSelectionNames).toList());
+	}
+
+	private SelectionNames resolveSelectionNames(BetSelection selection) {
 		String sportName = sportRepository.findById(selection.sportId())
 				.orElseThrow(() -> new SportNotFoundException(selection.sportId())).name();
 		String leagueName = leagueRepository.findById(selection.leagueId())
 				.orElseThrow(() -> new LeagueNotFoundException(selection.leagueId())).name();
-		String marketName = marketRepository.findById(selection.marketId())
-				.orElseThrow(() -> new MarketNotFoundException(selection.marketId())).name();
-		String tipsterName = bet.tipsterId() == null ? null : tipsterRepository.findById(bet.tipsterId())
-				.orElseThrow(() -> new TipsterNotFoundException(bet.tipsterId())).name();
+		Market market = marketRepository.findById(selection.marketId())
+				.orElseThrow(() -> new MarketNotFoundException(selection.marketId()));
 		String team1Name = selection.team1Id() == null ? null : teamRepository.findById(selection.team1Id())
 				.orElseThrow(() -> new TeamNotFoundException(selection.team1Id())).name();
 		String team2Name = selection.team2Id() == null ? null : teamRepository.findById(selection.team2Id())
 				.orElseThrow(() -> new TeamNotFoundException(selection.team2Id())).name();
-		return new BetDimensionNames(bettingHouseName, sportName, leagueName, marketName, tipsterName, team1Name,
-				team2Name);
+		return new SelectionNames(sportName, leagueName, market.name(), market.kind(), team1Name, team2Name);
 	}
 
 	private void validateTicketReferences(UUID bettingHouseId, UUID tipsterId) {

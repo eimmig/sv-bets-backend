@@ -75,7 +75,10 @@
         "team2": { "type": ["string", "null"] },
         "description": { "type": ["string", "null"] },
         "betType": { "type": ["string", "null"], "enum": ["pre", "live", null] },
-        "playType": { "type": ["string", "null"] },
+        "playType": {
+          "type": ["string", "null"],
+          "description": "Ate a feat-031.2 do bets-service, texto livre do cliente; desde entao, single ou multiple, calculado pelo numero de selecoes."
+        },
         "stake": {
           "type": "number",
           "exclusiveMinimum": 0,
