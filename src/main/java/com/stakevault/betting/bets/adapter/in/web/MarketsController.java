@@ -27,17 +27,17 @@ public class MarketsController {
 	}
 
 	@PostMapping
-	public ResponseEntity<CatalogResponse> create(@Valid @RequestBody CreateCatalogRequest request) {
-		Market market = marketCatalog.create(request.name());
-		return ResponseEntity.status(HttpStatus.CREATED).body(new CatalogResponse(market.id(), market.name()));
+	public ResponseEntity<MarketResponse> create(@Valid @RequestBody CreateMarketRequest request) {
+		Market market = marketCatalog.create(request.name(), request.kind());
+		return ResponseEntity.status(HttpStatus.CREATED).body(MarketResponse.from(market));
 	}
 
 	@GetMapping
-	public PagedResponse<CatalogResponse> list(
+	public PagedResponse<MarketResponse> list(
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "20") int size) {
 		return PagedResponse.from(
 				marketCatalog.list(Math.clamp(page, 0, Integer.MAX_VALUE), Math.clamp(size, 1, MAX_PAGE_SIZE)),
-				market -> new CatalogResponse(market.id(), market.name()));
+				MarketResponse::from);
 	}
 }

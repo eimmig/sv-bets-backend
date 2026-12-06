@@ -22,7 +22,7 @@ public class JpaMarketRepository implements MarketRepository {
 
 	@Override
 	public Market save(Market market) {
-		MarketJpaEntity saved = jpaRepository.save(new MarketJpaEntity(market.id(), market.name()));
+		MarketJpaEntity saved = jpaRepository.save(new MarketJpaEntity(market.id(), market.name(), market.kind()));
 		return toDomain(saved);
 	}
 
@@ -49,6 +49,6 @@ public class JpaMarketRepository implements MarketRepository {
 	}
 
 	private static Market toDomain(MarketJpaEntity entity) {
-		return new Market(entity.getId(), entity.getName());
+		return new Market(entity.getId(), entity.getName(), entity.getKind());
 	}
 }

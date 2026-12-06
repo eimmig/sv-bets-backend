@@ -6,6 +6,11 @@ formato `- [chave](url) - título` — sem prosa, sem categoria. Escrita automat
 por serviço"). O "porquê" de cada mudança vive na issue e na mensagem de commit, não aqui.
 
 ## [Unreleased]
+- [SV-880](https://stakevault.atlassian.net/browse/SV-880) - Bilhete com selecoes, linha e eventos v2
+- [SV-881](https://stakevault.atlassian.net/browse/SV-881) - Tipo do mercado no catalogo
+- [SV-882](https://stakevault.atlassian.net/browse/SV-882) - Aposta com selecoes e API compativel
+- [SV-883](https://stakevault.atlassian.net/browse/SV-883) - Eventos v1 derivados e esquemas v2
+- [SV-884](https://stakevault.atlassian.net/browse/SV-884) - Documentacao, CHANGELOG e verificacao final
 
 ## [0.4.0] - 2026-11-16
 
