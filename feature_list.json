@@ -2032,6 +2032,19 @@
       "subtasks": [],
       "jira": "",
       "evidence": ""
+    },
+    {
+      "id": "feat-033",
+      "name": "Conversores de enum independentes do locale da JVM",
+      "goal": "Gravar e ler status, tipo de aposta e tipo de movimentacao do mesmo jeito em qualquer locale.",
+      "scope": "BetStatusAttributeConverter, BetTypeAttributeConverter e TransactionTypeAttributeConverter com toLowerCase/toUpperCase(Locale.ROOT).",
+      "description": "Achado do /code-review da feat-031.1 (2026-12-06): os conversores usam o locale padrao da JVM; com locale turco, 'LIVE'.toLowerCase() vira 'lıve' e 'void'.toUpperCase() vira 'VOİD', quebrando gravacao e leitura. Producao roda com locale padrao, entao nao ha falha hoje.",
+      "dependencies": [],
+      "plan_review": "",
+      "status": "not-started",
+      "subtasks": [],
+      "jira": "",
+      "evidence": ""
     }
   ]
 }

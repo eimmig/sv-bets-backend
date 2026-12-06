@@ -9,6 +9,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.stakevault.betting.bets.config.TenantContextScope;
 import com.stakevault.betting.bets.domain.model.Market;
+import com.stakevault.betting.bets.domain.model.MarketKind;
 import com.stakevault.betting.bets.domain.model.PagedResult;
 import com.stakevault.betting.bets.domain.port.in.ProvisionTenantSchemaUseCase;
 import com.stakevault.betting.bets.domain.port.out.MarketRepository;
@@ -46,6 +47,17 @@ class JpaMarketRepositoryIntegrationTest extends TenantSchemaIntegrationSupport 
 			marketRepository.save(new Market(UUID.randomUUID(), "Handicap"));
 
 			assertThat(marketRepository.existsByName("Handicap")).isTrue();
+		}
+	}
+
+	@Test
+	void shouldPersistKind() {
+		Market market = new Market(UUID.randomUUID(), "Ambas marcam", MarketKind.YES_NO);
+
+		try (var _ = TenantContextScope.open(schema)) {
+			marketRepository.save(market);
+
+			assertThat(marketRepository.findById(market.id())).contains(market);
 		}
 	}
 }
