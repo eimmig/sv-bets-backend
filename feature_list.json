@@ -1946,10 +1946,76 @@
       "scope": "Tabela BET_SELECTION (esporte, liga, team1/team2, mercado, escolha OVER/UNDER/HOME/DRAW/AWAY/YES/NO ou texto, linha decimal opcional, odd da perna opcional, status da perna); tipo do mercado no catalogo (com linha, sem linha, sim/nao, resultado) definindo escolhas validas e se a linha e exigida; BET fica com casa, tipster, stake, odd total, status, data e betType PRE/LIVE; playType deixa de ser texto livre e vira derivado (SINGLE/MULTIPLE); migracao de cada aposta existente para um bilhete com uma selecao (multiplas antigas do seed ficam com uma perna, as pernas so existem na descricao); POST/GET de apostas com selecoes; BetCreated e BetSettled v2 em docs/contracts com as selecoes e o status de cada perna, notas do bets e do stats no vault no mesmo commit (contrato entre servicos, BREAKING CHANGE).",
       "description": "Apostas multiplas e linha (pedido do usuario, 2026-12-05). Decisoes do usuario em 2026-12-05: bilhete com uma ou mais selecoes (simples = uma selecao); odd por perna opcional; PRE/LIVE fica no bilhete; liquidacao tambem pelo valor de retorno (linha asiatica de quarto e cashout); Telegram aceita multipla. Hoje a aposta tem um esporte, um mercado e um par de times; multipla e so playType 'Multipla' em texto livre com as pernas na descricao; nao existe linha. Deploy: o stats-service precisa estar em producao aceitando v2 (epic-093) antes de o bets passar a publicar v2.",
       "dependencies": [],
-      "plan_review": "",
-      "status": "not-started",
-      "subtasks": [],
-      "jira": "",
+      "plan_review": "2026-12-06, Plan Reviewer (independencia reduzida, declarada: tres passes de auto-revisao, sem subagentes). Veredito: REVISE, corrigido no plano antes de codificar. Achados: (BLOCKER) payload v1 tem additionalProperties false e o BetEventSchemaValidator do stats rejeita qualquer campo novo, e o stats so aceita v2 no epic-093: configuracao bets.multiple-selections.enabled (padrao desligada) recusa mais de uma selecao com 422 e mantem eventos v1 derivados da selecao unica; liga no manifest do infra depois do 093 em producao; (BLOCKER) web (register-bet.ts, historico) e telegram (bets_client.py) usam campos soltos: POST/PUT aceitam selections[] ou o formato antigo (vira uma selecao), os dois juntos 400; resposta traz selections e os campos antigos quando ha uma selecao; formato antigo sai depois do 094 e do 097; (MAJOR) migration irreversivel no dado principal: pg_dump do postgres-bets e deploy escalando para 0; (MINOR) odd total nao conferida contra o produto das pernas (arredondamento, odd turbinada); PUT substitui as selecoes na mesma transacao; liquidacao da aposta simples copia o status para a selecao (por perna no 092); filtro do historico casa com qualquer perna; playType calculado SINGLE/MULTIPLE. Decisoes do usuario em 2026-12-06: so ha dado de teste, bases podem ser limpas no deploy (confirmar na hora); janela fora do ar aceita, com pg_dump antes.",
+      "status": "in-progress",
+      "subtasks": [
+        {
+          "id": "feat-031.1",
+          "name": "Tipo do mercado no catalogo",
+          "status": "in-progress",
+          "detail": "O tipo do mercado decide quais escolhas valem e se a linha e exigida; vem primeiro porque a selecao valida contra ele.",
+          "checklist": [
+            "Teste vermelho antes.",
+            "Migration market.kind (TOTAL, HANDICAP, RESULT, YES_NO, OTHER), existentes OTHER.",
+            "POST/GET /api/v1/markets com kind (opcional no POST, padrao OTHER).",
+            "Mensagens nos tres idiomas.",
+            "CHANGELOG em [Unreleased]."
+          ],
+          "validation": "./init.sh verde; CI verde no PR da subtask.",
+          "owner": "agente",
+          "jira": "SV-881"
+        },
+        {
+          "id": "feat-031.2",
+          "name": "Aposta com selecoes e API compativel",
+          "status": "not-started",
+          "detail": "Move esporte, liga, times e mercado para a selecao, sem quebrar o web e o bot que usam o formato antigo.",
+          "checklist": [
+            "Testes vermelhos antes: simples pelo formato antigo, multipla de esportes diferentes, os dois formatos juntos 400, escolha incompativel com o tipo, linha ausente em TOTAL/HANDICAP.",
+            "Migration bet_selection (posicao, esporte, liga, times, mercado, escolha enum + texto para OTHER, linha numeric(6,2), odd, status); uma selecao por aposta existente; colunas saem da bet.",
+            "Dominio Bet com lista de selecoes (>= 1); playType calculado SINGLE/MULTIPLE.",
+            "POST/PUT com selections[] ou formato antigo; resposta com selections e campos antigos quando ha uma selecao; PUT substitui as selecoes.",
+            "Filtro do historico casa com qualquer perna; liquidacao de aposta simples copia o status para a selecao.",
+            "bets.multiple-selections.enabled desligada recusa mais de uma selecao com 422 (RFC 7807, tres idiomas).",
+            "CHANGELOG em [Unreleased]."
+          ],
+          "validation": "./init.sh verde (cobertura >= 80%); CI verde no PR da subtask.",
+          "owner": "agente",
+          "jira": "SV-882"
+        },
+        {
+          "id": "feat-031.3",
+          "name": "Eventos v1 derivados e esquemas v2",
+          "status": "not-started",
+          "detail": "Mantem o stats atual funcionando e deixa o contrato v2 pronto para o 093.",
+          "checklist": [
+            "Teste vermelho antes: evento publicado valida contra o esquema da versao configurada.",
+            "Desligada: BetCreated/BetSettled v1 a partir da selecao unica (sem campos novos).",
+            "Ligada: v2 com selections (escolha, linha, odd e status de cada perna) e schemaVersion 2.",
+            "docs/contracts/bet-created.v2.schema.json e bet-settled.v2.schema.json; notas do bets e do stats no vault no mesmo commit.",
+            "CHANGELOG em [Unreleased]."
+          ],
+          "validation": "./init.sh verde; CI verde no PR da subtask.",
+          "owner": "agente",
+          "jira": "SV-883"
+        },
+        {
+          "id": "feat-031.4",
+          "name": "Documentacao, CHANGELOG e verificacao final",
+          "status": "not-started",
+          "detail": "Fecha a feature com o vault coerente e o gate completo.",
+          "checklist": [
+            "docs/modelo-de-dados.md, docs/services/bets-service.md, docs/contratos-de-api.md, docs/business/catalogos-de-apostas.md, docs/business/ciclo-de-vida-da-aposta.md, docs/DECISIONS-LOG.md (aposta vira bilhete com selecoes, diverge do TCC 1).",
+            "Vault (docs/) revisado: alguma descoberta desta feature sem nota correspondente? Se sim, atualizar a nota do assunto no mesmo commit.",
+            "./init.sh do servico e da raiz.",
+            "Delivery Reviewer, Test Suite Auditor, Persistence Auditor e security-review."
+          ],
+          "validation": "Gate story -> develop completo; evidence preenchida.",
+          "owner": "agente",
+          "jira": "SV-884"
+        }
+      ],
+      "jira": "SV-880",
       "evidence": ""
     },
     {
