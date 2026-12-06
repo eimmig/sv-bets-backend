@@ -1,5 +1,30 @@
 package com.stakevault.betting.bets.domain.model;
 
-public record BetDimensionNames(String bettingHouseName, String sportName, String leagueName, String marketName,
-		String tipsterName, String team1Name, String team2Name) {
+import java.util.List;
+
+public record BetDimensionNames(String bettingHouseName, String tipsterName, List<SelectionNames> selections) {
+
+	public BetDimensionNames {
+		selections = List.copyOf(selections);
+	}
+
+	public String sportName() {
+		return selections.getFirst().sportName();
+	}
+
+	public String leagueName() {
+		return selections.getFirst().leagueName();
+	}
+
+	public String marketName() {
+		return selections.getFirst().marketName();
+	}
+
+	public String team1Name() {
+		return selections.getFirst().team1Name();
+	}
+
+	public String team2Name() {
+		return selections.getFirst().team2Name();
+	}
 }
