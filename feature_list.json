@@ -1899,6 +1899,73 @@
       ],
       "jira": "SV-864",
       "evidence": "Entregue em 2026-11-16 (feature/SV-864, PR #98). DELETE /api/v1/admin/tenants/{slug}: DROP SCHEMA e DELETE da outbox na mesma transacao, 204 idempotente, 422 slug invalido, 401 sem chave; 4 testes de integracao novos. ./init.sh verde. Auto-revisao (Delivery Reviewer e Test Suite Auditor em modo curto, independencia reduzida)."
+    },
+    {
+      "id": "feat-028",
+      "name": "Metricas Prometheus no bets-service",
+      "goal": "Expor latencia, erros e publicacao de eventos.",
+      "scope": "micrometer-registry-prometheus, endpoint de metricas fora do ingress publico; metricas do RabbitMQ publisher.",
+      "description": "Levantamento de lacunas para virar produto (2026-12-05). Lacuna 11.",
+      "dependencies": [],
+      "plan_review": "",
+      "status": "not-started",
+      "subtasks": [],
+      "jira": "",
+      "evidence": ""
+    },
+    {
+      "id": "feat-029",
+      "name": "Exportacao dos dados da organizacao (LGPD)",
+      "goal": "O usuario baixa os proprios dados em formato aberto.",
+      "scope": "Exportacao de apostas, movimentacoes e catalogos em CSV e/ou JSON; decidir no Plan Reviewer se os dados do usuario no auth entram.",
+      "description": "Levantamento de lacunas para virar produto (2026-12-05). Lacuna 14: exclusao existe (epic-065), portabilidade (LGPD art. 18 V) nao.",
+      "dependencies": [],
+      "plan_review": "",
+      "status": "not-started",
+      "subtasks": [],
+      "jira": "",
+      "evidence": ""
+    },
+    {
+      "id": "feat-030",
+      "name": "Moeda da organizacao nas configuracoes",
+      "goal": "Cada organizacao escolhe a propria moeda.",
+      "scope": "Campo de moeda (ISO 4217) em settings, padrao BRL para as organizacoes existentes; decidir se o bot do Telegram formata valores com ela.",
+      "description": "Levantamento de lacunas para virar produto (2026-12-05). Lacuna 15: valores sempre em BRL com padrao pt-BR, mesmo com a interface em en-US e es.",
+      "dependencies": [],
+      "plan_review": "",
+      "status": "not-started",
+      "subtasks": [],
+      "jira": "",
+      "evidence": ""
+    },
+    {
+      "id": "feat-031",
+      "name": "Bilhete com selecoes, linha e eventos v2",
+      "goal": "Uma aposta passa a ser um bilhete com uma ou mais selecoes, cada uma com esporte, liga, times, mercado, escolha e linha.",
+      "scope": "Tabela BET_SELECTION (esporte, liga, team1/team2, mercado, escolha OVER/UNDER/HOME/DRAW/AWAY/YES/NO ou texto, linha decimal opcional, odd da perna opcional, status da perna); tipo do mercado no catalogo (com linha, sem linha, sim/nao, resultado) definindo escolhas validas e se a linha e exigida; BET fica com casa, tipster, stake, odd total, status, data e betType PRE/LIVE; playType deixa de ser texto livre e vira derivado (SINGLE/MULTIPLE); migracao de cada aposta existente para um bilhete com uma selecao (multiplas antigas do seed ficam com uma perna, as pernas so existem na descricao); POST/GET de apostas com selecoes; BetCreated e BetSettled v2 em docs/contracts com as selecoes e o status de cada perna, notas do bets e do stats no vault no mesmo commit (contrato entre servicos, BREAKING CHANGE).",
+      "description": "Apostas multiplas e linha (pedido do usuario, 2026-12-05). Decisoes do usuario em 2026-12-05: bilhete com uma ou mais selecoes (simples = uma selecao); odd por perna opcional; PRE/LIVE fica no bilhete; liquidacao tambem pelo valor de retorno (linha asiatica de quarto e cashout); Telegram aceita multipla. Hoje a aposta tem um esporte, um mercado e um par de times; multipla e so playType 'Multipla' em texto livre com as pernas na descricao; nao existe linha. Deploy: o stats-service precisa estar em producao aceitando v2 (epic-093) antes de o bets passar a publicar v2.",
+      "dependencies": [],
+      "plan_review": "",
+      "status": "not-started",
+      "subtasks": [],
+      "jira": "",
+      "evidence": ""
+    },
+    {
+      "id": "feat-032",
+      "name": "Liquidacao por perna e pelo valor de retorno",
+      "goal": "Liquidar cada perna e derivar o bilhete, e liquidar qualquer aposta pelo valor que a casa pagou.",
+      "scope": "Liquidacao de cada selecao; status do bilhete derivado (uma perna perdida perde o bilhete, todas ganhas ganham); perna devolvida recalcula a odd do bilhete quando as odds das pernas existem, senao exige a odd ou o retorno final; liquidacao pelo valor de retorno (lucro = retorno - stake) para meia vitoria/meia derrota da linha asiatica e cashout, decidir no Plan Reviewer como o status representa o retorno parcial; atualiza RN05/RN06 em docs/requisitos.md e registra no DECISIONS-LOG (diverge do TCC 1).",
+      "description": "Apostas multiplas e linha (pedido do usuario, 2026-12-05). Decisoes do usuario em 2026-12-05: bilhete com uma ou mais selecoes (simples = uma selecao); odd por perna opcional; PRE/LIVE fica no bilhete; liquidacao tambem pelo valor de retorno (linha asiatica de quarto e cashout); Telegram aceita multipla. Hoje o lucro e sempre stake*odd - stake, -stake ou 0; nao ha como registrar cashout nem linha asiatica de quarto.",
+      "dependencies": [
+        "feat-031"
+      ],
+      "plan_review": "",
+      "status": "not-started",
+      "subtasks": [],
+      "jira": "",
+      "evidence": ""
     }
   ]
 }
