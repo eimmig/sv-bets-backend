@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -13,6 +14,7 @@ import static org.mockito.Mockito.when;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -25,6 +27,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.stakevault.betting.bets.domain.model.Bet;
+import com.stakevault.betting.bets.domain.model.BetSelection;
 import com.stakevault.betting.bets.domain.model.BetDimensionNames;
 import com.stakevault.betting.bets.domain.model.BetResult;
 import com.stakevault.betting.bets.domain.model.BetStatus;
@@ -35,6 +38,7 @@ import com.stakevault.betting.bets.domain.model.Market;
 import com.stakevault.betting.bets.domain.model.Sport;
 import com.stakevault.betting.bets.domain.model.BetConcurrentlyModifiedException;
 import com.stakevault.betting.bets.domain.port.in.BetDetails;
+import com.stakevault.betting.bets.domain.port.in.SelectionDetails;
 import com.stakevault.betting.bets.domain.port.in.CreateBetCommand;
 import com.stakevault.betting.bets.domain.port.in.UpdateBetCommand;
 import com.stakevault.betting.bets.domain.port.out.BetEventPublisher;
@@ -72,41 +76,46 @@ class BetServiceTest {
 	private BetService service;
 
 	private BetService service() {
+		return service(false);
+	}
+
+	private BetService service(boolean multipleSelectionsEnabled) {
 		return new BetService(betRepository, betResultRepository, bettingHouseRepository, sportRepository,
 				leagueRepository, marketRepository, tipsterRepository, teamRepository, betEventPublisher,
-				new TransactionTemplate(mock(PlatformTransactionManager.class)));
+				new TransactionTemplate(mock(PlatformTransactionManager.class)), multipleSelectionsEnabled);
 	}
 
 	private Bet pendingBet(BigDecimal stake, BigDecimal odd) {
-		return new Bet(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
-				null, UUID.randomUUID(), null, null, null, null, null, null, stake, odd, BetStatus.PENDING,
-				Instant.now(), null);
+		return new Bet(UUID.randomUUID(), UUID.randomUUID(), null, UUID.randomUUID(), null, null, null, stake, odd, BetStatus.PENDING, Instant.now(), null,
+				List.of(new BetSelection(UUID.randomUUID(), 1, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), null, null, null, null, null,
+						null, BetStatus.PENDING)));
 	}
 
 	private Bet settledBet(Bet source, BetStatus status) {
-		return new Bet(source.id(), source.bettingHouseId(), source.sportId(), source.leagueId(), source.marketId(),
-				null, source.createdByUserId(), null, null, null, null, null, null, source.stake(), source.odd(),
-				status, source.betDate(), null);
+		return new Bet(source.id(), source.bettingHouseId(), null, source.createdByUserId(), null, null, null, source.stake(), source.odd(), status, source.betDate(), null,
+				List.of(new BetSelection(UUID.randomUUID(), 1, source.firstSelection().sportId(), source.firstSelection().leagueId(), source.firstSelection().marketId(), null, null, null, null, null,
+						null, status)));
 	}
 
 	private UpdateBetCommand updateCommand(Bet bet, BigDecimal stake, BigDecimal odd, BetStatus status) {
-		return new UpdateBetCommand(new BetDetails(bet.bettingHouseId(), bet.sportId(), bet.leagueId(),
-				bet.marketId(), null, null, null, null, null, null, null, stake, odd, bet.betDate()), status);
+		return new UpdateBetCommand(new BetDetails(bet.bettingHouseId(), null, null, null, null, stake, odd, bet.betDate(),
+						List.of(new SelectionDetails(bet.firstSelection().sportId(), bet.firstSelection().leagueId(), bet.firstSelection().marketId(), null, null, null, null, null, null))), status);
 	}
 
 	private void stubReferencesExist() {
 		when(bettingHouseRepository.existsById(any())).thenReturn(true);
 		when(sportRepository.existsById(any())).thenReturn(true);
 		when(leagueRepository.existsById(any())).thenReturn(true);
-		when(marketRepository.existsById(any())).thenReturn(true);
+		lenient().when(marketRepository.findById(any()))
+				.thenAnswer(invocation -> Optional.of(new Market(invocation.getArgument(0), "Market")));
 	}
 
 	private void stubDimensionNames(Bet bet) {
 		when(bettingHouseRepository.findById(bet.bettingHouseId()))
 				.thenReturn(Optional.of(new BettingHouse(bet.bettingHouseId(), "House", BigDecimal.ZERO, Instant.now())));
-		when(sportRepository.findById(bet.sportId())).thenReturn(Optional.of(new Sport(bet.sportId(), "Sport")));
-		when(leagueRepository.findById(bet.leagueId())).thenReturn(Optional.of(new League(bet.leagueId(), "League")));
-		when(marketRepository.findById(bet.marketId())).thenReturn(Optional.of(new Market(bet.marketId(), "Market")));
+		when(sportRepository.findById(bet.firstSelection().sportId())).thenReturn(Optional.of(new Sport(bet.firstSelection().sportId(), "Sport")));
+		when(leagueRepository.findById(bet.firstSelection().leagueId())).thenReturn(Optional.of(new League(bet.firstSelection().leagueId(), "League")));
+		when(marketRepository.findById(bet.firstSelection().marketId())).thenReturn(Optional.of(new Market(bet.firstSelection().marketId(), "Market")));
 	}
 
 	@Test
@@ -114,21 +123,21 @@ class BetServiceTest {
 	void shouldReturnExistingBetWhenIdempotencyKeyRacesOnUniqueConstraint() {
 		service = service();
 
-		Bet existing = new Bet(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
-				UUID.randomUUID(), null, UUID.randomUUID(), null, null, null, null, null, null, BigDecimal.TEN,
-				BigDecimal.valueOf(1.5), BetStatus.PENDING, Instant.now(), "dup-key");
+		Bet existing = new Bet(UUID.randomUUID(), UUID.randomUUID(), null, UUID.randomUUID(), null, null, null, BigDecimal.TEN, BigDecimal.valueOf(1.5), BetStatus.PENDING, Instant.now(), "dup-key",
+				List.of(new BetSelection(UUID.randomUUID(), 1, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), null, null, null, null, null,
+						null, BetStatus.PENDING)));
 
 		CreateBetCommand command = new CreateBetCommand(UUID.randomUUID(),
-				new BetDetails(existing.bettingHouseId(), existing.sportId(), existing.leagueId(),
-						existing.marketId(), null, null, null, null, null, null, null, BigDecimal.TEN,
-						BigDecimal.valueOf(1.5), Instant.now()),
+				new BetDetails(existing.bettingHouseId(), null, null, null, null, BigDecimal.TEN, BigDecimal.valueOf(1.5), Instant.now(),
+						List.of(new SelectionDetails(existing.firstSelection().sportId(), existing.firstSelection().leagueId(), existing.firstSelection().marketId(), null, null, null, null, null, null))),
 				"dup-key");
 
 		when(betRepository.findByIdempotencyKey("dup-key")).thenReturn(Optional.empty(), Optional.of(existing));
 		when(bettingHouseRepository.existsById(any())).thenReturn(true);
 		when(sportRepository.existsById(any())).thenReturn(true);
 		when(leagueRepository.existsById(any())).thenReturn(true);
-		when(marketRepository.existsById(any())).thenReturn(true);
+		lenient().when(marketRepository.findById(any()))
+				.thenAnswer(invocation -> Optional.of(new Market(invocation.getArgument(0), "Market")));
 		when(betRepository.save(any())).thenThrow(new DataIntegrityViolationException("duplicate idempotency key"));
 
 		var result = service.create(command);
@@ -143,9 +152,8 @@ class BetServiceTest {
 		service = service();
 		Bet existing = pendingBet(BigDecimal.TEN, BigDecimal.valueOf(1.5));
 		CreateBetCommand command = new CreateBetCommand(UUID.randomUUID(),
-				new BetDetails(existing.bettingHouseId(), existing.sportId(), existing.leagueId(),
-						existing.marketId(), null, null, null, null, null, null, null, BigDecimal.TEN,
-						BigDecimal.valueOf(1.5), Instant.now()),
+				new BetDetails(existing.bettingHouseId(), null, null, null, null, BigDecimal.TEN, BigDecimal.valueOf(1.5), Instant.now(),
+						List.of(new SelectionDetails(existing.firstSelection().sportId(), existing.firstSelection().leagueId(), existing.firstSelection().marketId(), null, null, null, null, null, null))),
 				"already-used-key");
 		when(betRepository.findByIdempotencyKey("already-used-key")).thenReturn(Optional.of(existing));
 
@@ -163,13 +171,12 @@ class BetServiceTest {
 		UUID leagueId = UUID.randomUUID();
 		UUID marketId = UUID.randomUUID();
 		CreateBetCommand command = new CreateBetCommand(UUID.randomUUID(),
-				new BetDetails(bettingHouseId, sportId, leagueId, marketId, null, null, null, null, null, null, null,
-						BigDecimal.TEN, BigDecimal.valueOf(1.5), Instant.now()),
+				new BetDetails(bettingHouseId, null, null, null, null, BigDecimal.TEN, BigDecimal.valueOf(1.5), Instant.now(),
+						List.of(new SelectionDetails(sportId, leagueId, marketId, null, null, null, null, null, null))),
 				null);
 		when(bettingHouseRepository.existsById(any())).thenReturn(true);
 		when(sportRepository.existsById(any())).thenReturn(true);
 		when(leagueRepository.existsById(any())).thenReturn(true);
-		when(marketRepository.existsById(any())).thenReturn(true);
 		when(bettingHouseRepository.findById(bettingHouseId))
 				.thenReturn(Optional.of(new BettingHouse(bettingHouseId, "House", BigDecimal.ZERO, Instant.now())));
 		when(sportRepository.findById(sportId)).thenReturn(Optional.of(new Sport(sportId, "Sport")));
@@ -191,13 +198,12 @@ class BetServiceTest {
 		UUID leagueId = UUID.randomUUID();
 		UUID marketId = UUID.randomUUID();
 		CreateBetCommand command = new CreateBetCommand(UUID.randomUUID(),
-				new BetDetails(bettingHouseId, sportId, leagueId, marketId, null, null, null, null, null, null, null,
-						BigDecimal.TEN, BigDecimal.valueOf(1.5), Instant.now()),
+				new BetDetails(bettingHouseId, null, null, null, null, BigDecimal.TEN, BigDecimal.valueOf(1.5), Instant.now(),
+						List.of(new SelectionDetails(sportId, leagueId, marketId, null, null, null, null, null, null))),
 				null);
 		when(bettingHouseRepository.existsById(any())).thenReturn(true);
 		when(sportRepository.existsById(any())).thenReturn(true);
 		when(leagueRepository.existsById(any())).thenReturn(true);
-		when(marketRepository.existsById(any())).thenReturn(true);
 		when(bettingHouseRepository.findById(bettingHouseId))
 				.thenReturn(Optional.of(new BettingHouse(bettingHouseId, "House", BigDecimal.ZERO, Instant.now())));
 		when(sportRepository.findById(sportId)).thenReturn(Optional.of(new Sport(sportId, "Sport")));
@@ -264,9 +270,9 @@ class BetServiceTest {
 	void shouldRejectTransitionWithoutSavingResultWhenAtomicUpdateLosesTheRace() {
 		service = service();
 		Bet bet = pendingBet(BigDecimal.TEN, BigDecimal.valueOf(2));
-		Bet alreadySettled = new Bet(bet.id(), bet.bettingHouseId(), bet.sportId(), bet.leagueId(), bet.marketId(),
-				null, bet.createdByUserId(), null, null, null, null, null, null, bet.stake(), bet.odd(),
-				BetStatus.WON, bet.betDate(), null);
+		Bet alreadySettled = new Bet(bet.id(), bet.bettingHouseId(), null, bet.createdByUserId(), null, null, null, bet.stake(), bet.odd(), BetStatus.WON, bet.betDate(), null,
+				List.of(new BetSelection(UUID.randomUUID(), 1, bet.firstSelection().sportId(), bet.firstSelection().leagueId(), bet.firstSelection().marketId(), null, null, null, null, null,
+						null, BetStatus.WON)));
 		UUID betId = bet.id();
 		UUID settledByUserId = UUID.randomUUID();
 		when(betRepository.transitionStatus(betId, BetStatus.PENDING, BetStatus.LOST)).thenReturn(false);
@@ -292,7 +298,9 @@ class BetServiceTest {
 		service.updateStatus(bet.id(), BetStatus.WON, settledByUserId);
 
 		ArgumentCaptor<BetResult> captor = ArgumentCaptor.forClass(BetResult.class);
-		verify(betEventPublisher).publishSettled(eq(bet), captor.capture(),
+		Bet expected = bet.withSelections(List.of(bet.firstSelection().withStatus(BetStatus.WON)));
+		verify(betRepository).updateSelectionStatus(bet.id(), BetStatus.WON);
+		verify(betEventPublisher).publishSettled(eq(expected), captor.capture(),
 				eq(new BetDimensionNames("House", "Sport", "League", "Market", null, null, null)));
 		assertThat(captor.getValue().settledByUserId()).isEqualTo(settledByUserId);
 	}
@@ -330,6 +338,46 @@ class BetServiceTest {
 		verify(betEventPublisher).publishCreated(eq(result), any());
 		verify(betEventPublisher, never()).publishSettled(any(), any(), any());
 		verify(betResultRepository, never()).updateProfit(any(), any());
+	}
+
+	@Test
+	void shouldStillEditAnExistingMultipleWhileMultiplesAreDisabled() {
+		service = service(false);
+		Bet single = pendingBet(BigDecimal.TEN, BigDecimal.valueOf(3));
+		BetSelection leg = single.firstSelection();
+		Bet multiple = single.withSelections(List.of(leg, new BetSelection(UUID.randomUUID(), 2, leg.sportId(),
+				leg.leagueId(), leg.marketId(), null, null, null, null, null, null, BetStatus.PENDING)));
+		SelectionDetails detail = new SelectionDetails(leg.sportId(), leg.leagueId(), leg.marketId(), null, null, null,
+				null, null, null);
+		UpdateBetCommand command = new UpdateBetCommand(new BetDetails(multiple.bettingHouseId(), null, null, null,
+				null, BigDecimal.valueOf(20), multiple.odd(), multiple.betDate(), List.of(detail, detail)),
+				BetStatus.PENDING);
+		when(betRepository.findById(multiple.id())).thenReturn(Optional.of(multiple));
+		stubReferencesExist();
+		when(betRepository.updateFields(any(), eq(BetStatus.PENDING))).thenReturn(1);
+		stubDimensionNames(multiple);
+
+		Bet result = service.update(multiple.id(), command);
+
+		assertThat(result.selections()).hasSize(2);
+		assertThat(result.stake()).isEqualByComparingTo("20");
+	}
+
+	@Test
+	void shouldNotTreatAnIntegrityFailureWithoutIdempotencyKeyAsAReplay() {
+		service = service();
+		Bet bet = pendingBet(BigDecimal.TEN, BigDecimal.valueOf(1.5));
+		CreateBetCommand command = new CreateBetCommand(UUID.randomUUID(),
+				new BetDetails(bet.bettingHouseId(), null, null, null, null, BigDecimal.TEN, BigDecimal.valueOf(1.5),
+						Instant.now(), List.of(new SelectionDetails(bet.firstSelection().sportId(),
+								bet.firstSelection().leagueId(), bet.firstSelection().marketId(), null, null, null,
+								null, null, null))),
+				null);
+		stubReferencesExist();
+		when(betRepository.save(any())).thenThrow(new DataIntegrityViolationException("check violated"));
+
+		assertThatThrownBy(() -> service.create(command)).isInstanceOf(DataIntegrityViolationException.class);
+		verify(betRepository, never()).findByIdempotencyKey(any());
 	}
 
 	@Test

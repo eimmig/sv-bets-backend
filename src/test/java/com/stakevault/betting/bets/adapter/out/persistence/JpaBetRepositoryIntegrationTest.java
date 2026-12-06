@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -11,6 +12,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.stakevault.betting.bets.config.TenantContextScope;
 import com.stakevault.betting.bets.domain.model.Bet;
+import com.stakevault.betting.bets.domain.model.BetSelection;
 import com.stakevault.betting.bets.domain.model.BetStatus;
 import com.stakevault.betting.bets.domain.model.BetType;
 import com.stakevault.betting.bets.domain.model.BettingHouse;
@@ -84,16 +86,15 @@ class JpaBetRepositoryIntegrationTest extends TenantSchemaIntegrationSupport {
 	void shouldSaveAndFindWithAllFieldsFilled() {
 		try (var _ = TenantContextScope.open(schema)) {
 			UUID sportId = newSportId();
-			Bet bet = new Bet(UUID.randomUUID(), newBettingHouseId(), sportId, newLeagueId(), newMarketId(),
-					newTipsterId(), UUID.randomUUID(), "TICKET-1", newTeamId(sportId), newTeamId(sportId),
-					"final match", BetType.PRE, "single", BigDecimal.valueOf(100), BigDecimal.valueOf(1.5),
-					BetStatus.PENDING, Instant.now(), "idem-key-1");
+			Bet bet = new Bet(UUID.randomUUID(), newBettingHouseId(), newTipsterId(), UUID.randomUUID(), "TICKET-1", "final match", BetType.PRE, BigDecimal.valueOf(100), BigDecimal.valueOf(1.5), BetStatus.PENDING, Instant.now(), "idem-key-1",
+				List.of(new BetSelection(UUID.randomUUID(), 1, sportId, newLeagueId(), newMarketId(), newTeamId(sportId), newTeamId(sportId), null, null, null,
+						null, BetStatus.PENDING)));
 
 			betRepository.save(bet);
 
 			Bet found = betRepository.findById(bet.id()).orElseThrow();
 			assertThat(found.tipsterId()).isEqualTo(bet.tipsterId());
-			assertThat(found.team1Id()).isEqualTo(bet.team1Id());
+			assertThat(found.firstSelection().team1Id()).isEqualTo(bet.firstSelection().team1Id());
 			assertThat(found.betType()).isEqualTo(BetType.PRE);
 			assertThat(found.stake()).isEqualByComparingTo("100");
 			assertThat(found.odd()).isEqualByComparingTo("1.5");
@@ -104,15 +105,15 @@ class JpaBetRepositoryIntegrationTest extends TenantSchemaIntegrationSupport {
 	@Test
 	void shouldSaveAndFindWithOptionalFieldsNull() {
 		try (var _ = TenantContextScope.open(schema)) {
-			Bet bet = new Bet(UUID.randomUUID(), newBettingHouseId(), newSportId(), newLeagueId(), newMarketId(), null,
-					UUID.randomUUID(), null, null, null, null, null, null, BigDecimal.TEN, BigDecimal.valueOf(2),
-					BetStatus.PENDING, Instant.now(), null);
+			Bet bet = new Bet(UUID.randomUUID(), newBettingHouseId(), null, UUID.randomUUID(), null, null, null, BigDecimal.TEN, BigDecimal.valueOf(2), BetStatus.PENDING, Instant.now(), null,
+				List.of(new BetSelection(UUID.randomUUID(), 1, newSportId(), newLeagueId(), newMarketId(), null, null, null, null, null,
+						null, BetStatus.PENDING)));
 
 			betRepository.save(bet);
 
 			Bet found = betRepository.findById(bet.id()).orElseThrow();
 			assertThat(found.tipsterId()).isNull();
-			assertThat(found.team1Id()).isNull();
+			assertThat(found.firstSelection().team1Id()).isNull();
 			assertThat(found.idempotencyKey()).isNull();
 		}
 	}
@@ -120,9 +121,9 @@ class JpaBetRepositoryIntegrationTest extends TenantSchemaIntegrationSupport {
 	@Test
 	void findByIdempotencyKeyShouldReturnMatchingBet() {
 		try (var _ = TenantContextScope.open(schema)) {
-			Bet bet = new Bet(UUID.randomUUID(), newBettingHouseId(), newSportId(), newLeagueId(), newMarketId(), null,
-					UUID.randomUUID(), null, null, null, null, null, null, BigDecimal.TEN, BigDecimal.valueOf(2),
-					BetStatus.PENDING, Instant.now(), "idem-key-2");
+			Bet bet = new Bet(UUID.randomUUID(), newBettingHouseId(), null, UUID.randomUUID(), null, null, null, BigDecimal.TEN, BigDecimal.valueOf(2), BetStatus.PENDING, Instant.now(), "idem-key-2",
+				List.of(new BetSelection(UUID.randomUUID(), 1, newSportId(), newLeagueId(), newMarketId(), null, null, null, null, null,
+						null, BetStatus.PENDING)));
 
 			betRepository.save(bet);
 
@@ -135,9 +136,9 @@ class JpaBetRepositoryIntegrationTest extends TenantSchemaIntegrationSupport {
 	void betsShouldBeIsolatedBetweenTenants() {
 		UUID betId = UUID.randomUUID();
 		try (var _ = TenantContextScope.open(schema)) {
-			betRepository.save(new Bet(betId, newBettingHouseId(), newSportId(), newLeagueId(), newMarketId(), null,
-					UUID.randomUUID(), null, null, null, null, null, null, BigDecimal.TEN, BigDecimal.valueOf(2),
-					BetStatus.PENDING, Instant.now(), null));
+			betRepository.save(new Bet(betId, newBettingHouseId(), null, UUID.randomUUID(), null, null, null, BigDecimal.TEN, BigDecimal.valueOf(2), BetStatus.PENDING, Instant.now(), null,
+				List.of(new BetSelection(UUID.randomUUID(), 1, newSportId(), newLeagueId(), newMarketId(), null, null, null, null, null,
+						null, BetStatus.PENDING))));
 		}
 
 		String otherSlug = "test-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);

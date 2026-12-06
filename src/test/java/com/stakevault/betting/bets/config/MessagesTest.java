@@ -68,4 +68,19 @@ class MessagesTest {
 		assertThat(messageSource.getMessage("error.invalid-tenant-slug.detail", args, Locale.forLanguageTag("es")))
 				.isEqualTo("El slug \"1invalid\" no es un identificador de tenant válido.");
 	}
+
+	@Test
+	void shouldResolveTheSelectionErrorsInAllThreeLocales() {
+		for (String key : new String[] { "invalid-pick", "invalid-line", "multiple-selections-disabled",
+				"selections-required" }) {
+			for (String tag : new String[] { "pt-BR", "en-US", "es" }) {
+				Locale locale = Locale.forLanguageTag(tag);
+				assertThat(messageSource.getMessage("error." + key + ".title", null, locale)).isNotBlank();
+				assertThat(messageSource.getMessage("error." + key + ".detail", new Object[] { "over", "result" },
+						locale)).isNotBlank();
+			}
+		}
+		assertThat(messageSource.getMessage("error.invalid-pick.detail", new Object[] { "over", "result" },
+				Locale.forLanguageTag("pt-BR"))).contains("over").contains("result");
+	}
 }

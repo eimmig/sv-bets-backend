@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +20,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.stakevault.betting.bets.config.TenantContextScope;
 import com.stakevault.betting.bets.domain.model.Bet;
+import com.stakevault.betting.bets.domain.model.BetSelection;
 import com.stakevault.betting.bets.domain.model.BetDimensionNames;
 import com.stakevault.betting.bets.domain.model.BetResult;
 import com.stakevault.betting.bets.domain.model.BetStatus;
@@ -39,9 +41,9 @@ class OutboxBetEventPublisherTest {
 	@BeforeEach
 	void setUp() {
 		publisher = new OutboxBetEventPublisher(repository, JsonMapper.builder().findAndAddModules().build());
-		bet = new Bet(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
-				null, UUID.randomUUID(), null, null, null, null, null, null, BigDecimal.TEN, BigDecimal.valueOf(2),
-				BetStatus.WON, Instant.now(), null);
+		bet = new Bet(UUID.randomUUID(), UUID.randomUUID(), null, UUID.randomUUID(), null, null, null, BigDecimal.TEN, BigDecimal.valueOf(2), BetStatus.WON, Instant.now(), null,
+				List.of(new BetSelection(UUID.randomUUID(), 1, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), null, null, null, null, null,
+						null, BetStatus.WON)));
 		names = new BetDimensionNames("House", "Sport", "League", "Market", null, null, null);
 	}
 

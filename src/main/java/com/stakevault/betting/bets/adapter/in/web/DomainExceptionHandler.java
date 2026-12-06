@@ -19,7 +19,9 @@ import com.stakevault.betting.bets.domain.model.BetNotFoundException;
 import com.stakevault.betting.bets.domain.model.BettingHouseAlreadyRegisteredException;
 import com.stakevault.betting.bets.domain.model.BettingHouseNotFoundException;
 import com.stakevault.betting.bets.domain.model.CatalogAlreadyRegisteredException;
+import com.stakevault.betting.bets.domain.model.InvalidLineException;
 import com.stakevault.betting.bets.domain.model.InvalidOddException;
+import com.stakevault.betting.bets.domain.model.InvalidPickException;
 import com.stakevault.betting.bets.domain.model.InvalidStakeException;
 import com.stakevault.betting.bets.domain.model.InvalidStatusTransitionException;
 import com.stakevault.betting.bets.domain.model.InvalidTenantSlugException;
@@ -27,6 +29,8 @@ import com.stakevault.betting.bets.domain.model.LeagueNotFoundException;
 import com.stakevault.betting.bets.domain.model.LocalizedDomainException;
 import com.stakevault.betting.bets.domain.model.MarketNotFoundException;
 import com.stakevault.betting.bets.domain.model.MissingCallerContextException;
+import com.stakevault.betting.bets.domain.model.MultipleSelectionsDisabledException;
+import com.stakevault.betting.bets.domain.model.SelectionsRequiredException;
 import com.stakevault.betting.bets.domain.model.SportNotFoundException;
 import com.stakevault.betting.bets.domain.model.TeamNotFoundException;
 import com.stakevault.betting.bets.domain.model.TenantAlreadyProvisionedException;
@@ -49,7 +53,9 @@ public class DomainExceptionHandler {
 			LeagueNotFoundException.class, MarketNotFoundException.class, MissingCallerContextException.class,
 			SportNotFoundException.class, TipsterNotFoundException.class, BetNotFoundException.class,
 			InvalidStatusTransitionException.class, AdminRoleRequiredException.class,
-			BetConcurrentlyModifiedException.class, TeamNotFoundException.class })
+			BetConcurrentlyModifiedException.class, TeamNotFoundException.class, InvalidPickException.class,
+			InvalidLineException.class, MultipleSelectionsDisabledException.class,
+			SelectionsRequiredException.class })
 	public ProblemDetail handle(LocalizedDomainException exception, Locale locale, HttpServletRequest request) {
 		ProblemDetail problem = ProblemDetail.forStatusAndDetail(
 				HttpStatus.valueOf(exception.httpStatusCode()),

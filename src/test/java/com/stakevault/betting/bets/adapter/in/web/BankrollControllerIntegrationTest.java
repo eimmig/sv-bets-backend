@@ -8,6 +8,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -29,6 +30,7 @@ import com.stakevault.betting.bets.domain.port.out.MarketRepository;
 import com.stakevault.betting.bets.domain.port.out.SportRepository;
 import com.stakevault.betting.bets.domain.port.out.TransactionRepository;
 import com.stakevault.betting.bets.domain.model.Bet;
+import com.stakevault.betting.bets.domain.model.BetSelection;
 import com.stakevault.betting.bets.domain.model.BetStatus;
 import com.stakevault.betting.bets.domain.model.League;
 import com.stakevault.betting.bets.domain.model.Market;
@@ -77,9 +79,9 @@ class BankrollControllerIntegrationTest extends TenantSchemaIntegrationSupport {
 		UUID sportId = sportRepository.save(new Sport(UUID.randomUUID(), "Sport-" + UUID.randomUUID())).id();
 		UUID leagueId = leagueRepository.save(new League(UUID.randomUUID(), "League-" + UUID.randomUUID())).id();
 		UUID marketId = marketRepository.save(new Market(UUID.randomUUID(), "Market-" + UUID.randomUUID())).id();
-		Bet bet = new Bet(UUID.randomUUID(), bettingHouseId, sportId, leagueId, marketId, null, UUID.randomUUID(), null,
-				null, null, null, null, null, BigDecimal.TEN, BigDecimal.valueOf(2), BetStatus.PENDING, Instant.now(),
-				null);
+		Bet bet = new Bet(UUID.randomUUID(), bettingHouseId, null, UUID.randomUUID(), null, null, null, BigDecimal.TEN, BigDecimal.valueOf(2), BetStatus.PENDING, Instant.now(), null,
+				List.of(new BetSelection(UUID.randomUUID(), 1, sportId, leagueId, marketId, null, null, null, null, null,
+						null, BetStatus.PENDING)));
 		return betRepository.save(bet).id();
 	}
 

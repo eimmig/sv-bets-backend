@@ -7,6 +7,7 @@ import java.util.UUID;
 import com.stakevault.betting.bets.domain.model.Bet;
 import com.stakevault.betting.bets.domain.model.BetDimensionNames;
 import com.stakevault.betting.bets.domain.model.BetResult;
+import com.stakevault.betting.bets.domain.model.BetSelection;
 import com.stakevault.betting.bets.domain.model.BetStatus;
 
 public record BetSettledPayload(UUID betId, UUID bettingHouseId, String bettingHouseName, UUID sportId,
@@ -15,10 +16,12 @@ public record BetSettledPayload(UUID betId, UUID bettingHouseId, String bettingH
 		BigDecimal odd, BetStatus status, BigDecimal profit, Instant settledAt) {
 
 	static BetSettledPayload from(Bet bet, BetResult result, BetDimensionNames dimensionNames) {
+		BetSelection selection = bet.firstSelection();
 		return new BetSettledPayload(bet.id(), bet.bettingHouseId(), dimensionNames.bettingHouseName(),
-				bet.sportId(), dimensionNames.sportName(), bet.leagueId(), dimensionNames.leagueName(),
-				bet.marketId(), dimensionNames.marketName(), bet.tipsterId(), dimensionNames.tipsterName(),
-				bet.team1Id(), dimensionNames.team1Name(), bet.team2Id(), dimensionNames.team2Name(), bet.stake(),
+				selection.sportId(), dimensionNames.sportName(), selection.leagueId(), dimensionNames.leagueName(),
+				selection.marketId(), dimensionNames.marketName(), bet.tipsterId(), dimensionNames.tipsterName(),
+				selection.team1Id(), dimensionNames.team1Name(), selection.team2Id(), dimensionNames.team2Name(),
+				bet.stake(),
 				bet.odd(), bet.status(), result.profit(), result.settledAt());
 	}
 }
